@@ -2,7 +2,7 @@
   "name": "ollama",
   "displayName": "Ollama",
   "description": "Register Ollama models to Kaiden.",
-  "version": "0.6.0-next",
+  "version": "0.6.0-202612070936-5987dbb04",
   "icon": {
     "light": "icon_light.png",
     "dark": "icon_dark.png"
