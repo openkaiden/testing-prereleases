@@ -2,7 +2,7 @@
   "name": "docling",
   "displayName": "Docling Chunk Provider",
   "description": "Registers a Docling chunk provider for Knowledges",
-  "version": "0.6.0-next",
+  "version": "0.6.0-202612081144-f45f55aab",
   "publisher": "kaiden",
   "license": "Apache-2.0",
   "engines": {

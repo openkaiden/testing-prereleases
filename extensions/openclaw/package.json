@@ -2,7 +2,7 @@
   "name": "openclaw",
   "displayName": "OpenClaw",
   "description": "OpenClaw coding agent",
-  "version": "0.6.0-next",
+  "version": "0.6.0-202612081144-f45f55aab",
   "icon": "icon.png",
   "publisher": "kaiden",
   "license": "Apache-2.0",

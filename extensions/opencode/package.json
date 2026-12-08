@@ -2,7 +2,7 @@
   "name": "opencode",
   "displayName": "OpenCode",
   "description": "OpenCode coding agent",
-  "version": "0.6.0-next",
+  "version": "0.6.0-202612081144-f45f55aab",
   "icon": {
     "light": "icon_light.png",
     "dark": "icon_dark.png"
