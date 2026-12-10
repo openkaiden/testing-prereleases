@@ -2,7 +2,7 @@
   "name": "mistral",
   "displayName": "Mistral",
   "description": "Integration for Mistral",
-  "version": "0.6.0-next",
+  "version": "0.6.0-202612101510-e91a91d19",
   "icon": "icon.png",
   "publisher": "kaiden",
   "license": "Apache-2.0",
