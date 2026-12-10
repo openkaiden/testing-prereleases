@@ -2,7 +2,7 @@
   "name": "openai-compatible",
   "displayName": "OpenAI Compatible",
   "description": "Integration for Open AI",
-  "version": "0.5.0",
+  "version": "0.5.0-202612100903-bcfc50cdf",
   "icon": "icon.png",
   "publisher": "kaiden",
   "license": "Apache-2.0",

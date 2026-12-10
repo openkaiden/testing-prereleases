@@ -1,9 +1,9 @@
 {
   "name": "kaiden",
   "productName": "Kaiden",
-  "repository": "https://github.com/openkaiden/kaiden",
+  "repository": "https://github.com/openkaiden/testing-prereleases",
   "homepage": "https://www.openkaiden.ai",
-  "version": "0.5.0",
+  "version": "0.5.0-202612100903-bcfc50cdf",
   "license": "apache-2.0",
   "type": "module",
   "private": true,

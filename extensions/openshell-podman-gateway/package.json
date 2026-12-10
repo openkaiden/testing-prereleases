@@ -2,7 +2,7 @@
   "name": "openshell-podman-gateway",
   "displayName": "OpenShell Podman Gateway",
   "description": "Auto-starts an OpenShell gateway container on Windows",
-  "version": "0.5.0",
+  "version": "0.5.0-202612100903-bcfc50cdf",
   "openshellAdmissionHookVersion": "0.1.0",
   "publisher": "kaiden",
   "license": "Apache-2.0",

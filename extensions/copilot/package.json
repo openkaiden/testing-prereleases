@@ -2,7 +2,7 @@
   "name": "copilot",
   "displayName": "GitHub Copilot",
   "description": "Integration for GitHub Copilot CLI",
-  "version": "0.5.0",
+  "version": "0.5.0-202612100903-bcfc50cdf",
   "icon": {
     "light": "./icon_light.png",
     "dark": "./icon_dark.png"
