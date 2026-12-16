@@ -30,7 +30,7 @@ import Dockerode from 'dockerode';
 import { Container } from 'inversify';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { AdmissionHookHelper } from '/@/helper/admission-hook-helper';
 import { MachineHelper } from '/@/helper/machine-helper';
@@ -1457,7 +1457,7 @@ describe('GatewayContainerManager', () => {
       '--server-san',
       'host.openshell.internal',
       '--output-dir',
-      '/kaiden',
+      '/kaiden-pki',
     ]);
 
     const gatewayCreateCall = createCalls[1]![0]!;
@@ -1505,7 +1505,7 @@ describe('GatewayContainerManager', () => {
     expect(Dockerode.prototype.createContainer).toHaveBeenCalledTimes(2);
   });
 
-  test('should recreate gateway directory and bind mount it into cert container', async () => {
+  test('should recreate gateway directory and write certs to the PKI volume, not the host directory', async () => {
     Object.defineProperty(env, 'isWindows', { value: true, configurable: true });
     setupFollowProgress();
 
@@ -1518,10 +1518,43 @@ describe('GatewayContainerManager', () => {
       expect.objectContaining({
         Cmd: expect.arrayContaining(['generate-certs']),
         HostConfig: expect.objectContaining({
-          Mounts: [{ Source: gatewayDir, Type: 'bind', Target: '/kaiden' }],
+          Mounts: [{ Source: 'openshell-podman-gateway-pki', Type: 'volume', Target: '/kaiden-pki' }],
         }),
       }),
     );
+  });
+
+  test('should mount the PKI volume read-only in gateway container', async () => {
+    Object.defineProperty(env, 'isWindows', { value: true, configurable: true });
+    setupFollowProgress();
+
+    await gatewayContainerManager.init();
+
+    expect(Dockerode.prototype.createContainer).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        HostConfig: expect.objectContaining({
+          Mounts: expect.arrayContaining([
+            { Source: 'openshell-podman-gateway-pki', Type: 'volume', Target: '/kaiden-pki', ReadOnly: true },
+          ]),
+        }),
+      }),
+    );
+  });
+
+  test('should point gateway JWT key paths at the PKI volume', async () => {
+    Object.defineProperty(env, 'isWindows', { value: true, configurable: true });
+    setupFollowProgress();
+
+    await gatewayContainerManager.init();
+
+    const configCall = vi.mocked(writeFile).mock.calls.find(([path]) => String(path).endsWith('gateway.toml'));
+    assert(configCall, 'gateway.toml was not written');
+    const config = String(configCall[1]);
+    expect(config).toContain('signing_key_path = "/kaiden-pki/jwt/signing.pem"');
+    expect(config).toContain('public_key_path = "/kaiden-pki/jwt/public.pem"');
+    expect(config).toContain('kid_path = "/kaiden-pki/jwt/kid"');
+    expect(config).not.toContain('"/kaiden/jwt/');
   });
 
   test('should remove cert container and not create gateway when exit code is non-zero', async () => {
@@ -1668,7 +1701,7 @@ describe('GatewayContainerManager', () => {
     expect(gatewayCreateCall.Cmd).toEqual(expect.arrayContaining(['--config', '/kaiden/gateway.toml']));
   });
 
-  test('should pass Windows host path unconverted as /kaiden mount source for cert and gateway containers', async () => {
+  test('should pass Windows host path unconverted as /kaiden mount source for gateway container only', async () => {
     extensionContextMock.storagePath = 'C:\\Users\\test\\storage';
     Object.defineProperty(env, 'isWindows', { value: true, configurable: true });
     setupFollowProgress();
@@ -1682,7 +1715,7 @@ describe('GatewayContainerManager', () => {
       expect.objectContaining({
         Cmd: expect.arrayContaining(['generate-certs']),
         HostConfig: expect.objectContaining({
-          Mounts: expect.arrayContaining([kaidenMount]),
+          Mounts: expect.not.arrayContaining([kaidenMount]),
         }),
       }),
     );

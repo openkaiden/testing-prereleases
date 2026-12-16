@@ -38,6 +38,10 @@ const GATEWAY_LABEL = 'ai.openkaiden.openshell-podman-gateway';
 const GATEWAY_PORT_LABEL = 'ai.openkaiden.openshell-podman-gateway.port';
 const GATEWAY_NAME = 'kaiden';
 const LOG_PREFIX = '[openshell-podman-gateway]';
+// The PKI lives in a Podman volume on the machine's own filesystem: generate-certs sets permissions on its
+// output directory, which Windows folders shared into a Hyper-V machine do not support (os error 38)
+const PKI_VOLUME = 'openshell-podman-gateway-pki';
+const PKI_MOUNT_DIR = '/kaiden-pki';
 
 const GATEWAY_CONFIG = `[openshell]
 version = 2
@@ -57,9 +61,9 @@ resource_admission = { enabled = false }
 allow_unauthenticated_users = true
 
 [openshell.gateway.gateway_jwt]
-signing_key_path = "/kaiden/jwt/signing.pem"
-public_key_path = "/kaiden/jwt/public.pem"
-kid_path = "/kaiden/jwt/kid"
+signing_key_path = "/kaiden-pki/jwt/signing.pem"
+public_key_path = "/kaiden-pki/jwt/public.pem"
+kid_path = "/kaiden-pki/jwt/kid"
 `;
 
 @injectable()
@@ -376,6 +380,12 @@ export class GatewayContainerManager implements Disposable {
             Target: '/kaiden',
           },
           {
+            Source: PKI_VOLUME,
+            Type: 'volume',
+            Target: PKI_MOUNT_DIR,
+            ReadOnly: true,
+          },
+          {
             // Same path on both sides: the podman driver bind-mounts files from these folders (sandbox binary,
             // sandbox JWT) into sandbox containers, and the engine resolves those paths on the Podman machine
             Source: `${localDataDir}/state/openshell`,
@@ -470,7 +480,7 @@ export class GatewayContainerManager implements Disposable {
   private async generateCerts(dockerode: Dockerode, gatewayDir: string): Promise<void> {
     console.log(`${LOG_PREFIX} generating certificates`);
 
-    // The bind-mount source must exist before the container is created
+    // The gateway container bind-mounts this directory, so it must exist before that container is created
     await rm(gatewayDir, { recursive: true, force: true });
     await mkdir(gatewayDir, { recursive: true });
 
@@ -485,16 +495,16 @@ export class GatewayContainerManager implements Disposable {
         '--server-san',
         'host.openshell.internal',
         '--output-dir',
-        '/kaiden',
+        PKI_MOUNT_DIR,
       ],
       User: '0',
       HostConfig: {
         SecurityOpt: ['label=disable'],
         Mounts: [
           {
-            Source: gatewayDir,
-            Type: 'bind',
-            Target: '/kaiden',
+            Source: PKI_VOLUME,
+            Type: 'volume',
+            Target: PKI_MOUNT_DIR,
           },
         ],
       },
@@ -513,7 +523,7 @@ export class GatewayContainerManager implements Disposable {
         .remove({ force: true })
         .catch((err: unknown) => console.error(`${LOG_PREFIX} failed to remove certificate container`, err));
     }
-    console.log(`${LOG_PREFIX} certificates generated in ${gatewayDir}`);
+    console.log(`${LOG_PREFIX} certificates generated in volume ${PKI_VOLUME}`);
   }
 
   private async writeGatewayConfig(gatewayDir: string): Promise<void> {
