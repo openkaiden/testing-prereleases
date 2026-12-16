@@ -243,6 +243,8 @@ beforeEach(async () => {
   vi.useRealTimers();
   vi.resetAllMocks();
   vi.unstubAllEnvs();
+  // the hook entrypoint depends on the Podman machine architecture, which follows the host's
+  Object.defineProperty(process, 'arch', { value: 'x64', configurable: true });
   console.error = vi.fn();
   console.log = vi.fn();
   AbortSignal.timeout = vi.fn();
@@ -493,7 +495,10 @@ describe('GatewayContainerManager', () => {
     expect(port).toBeGreaterThanOrEqual(1024);
     expect(port).toBeLessThan(65536);
 
-    expect(gatewayCreateCall.Entrypoint).toEqual(['/kaiden-hook/openshell-admission-hook']);
+    expect(gatewayCreateCall.Entrypoint).toEqual([
+      '/lib64/ld-linux-x86-64.so.2',
+      '/kaiden-hook/openshell-admission-hook',
+    ]);
     expect(gatewayCreateCall.Cmd).toEqual([
       'launch',
       '--',
@@ -534,6 +539,21 @@ describe('GatewayContainerManager', () => {
     );
   });
 
+  test.each([
+    { arch: 'x64', entrypoint: ['/lib64/ld-linux-x86-64.so.2', '/kaiden-hook/openshell-admission-hook'] },
+    { arch: 'arm64', entrypoint: ['/lib/ld-linux-aarch64.so.1', '/kaiden-hook/openshell-admission-hook'] },
+    { arch: 'ia32', entrypoint: ['/kaiden-hook/openshell-admission-hook'] },
+  ])('should start the admission hook with entrypoint $entrypoint on $arch', async ({ arch, entrypoint }) => {
+    Object.defineProperty(process, 'arch', { value: arch, configurable: true });
+    Object.defineProperty(env, 'isWindows', { value: true, configurable: true });
+    setupFollowProgress();
+
+    await gatewayContainerManager.init();
+
+    const createCalls = vi.mocked(Dockerode.prototype.createContainer).mock.calls;
+    expect(createCalls[1]?.[0]?.Entrypoint).toEqual(entrypoint);
+  });
+
   test('should not create the gateway container when the admission hook binary is missing', async () => {
     Object.defineProperty(env, 'isWindows', { value: true, configurable: true });
     setupFollowProgress();
@@ -569,7 +589,7 @@ describe('GatewayContainerManager', () => {
     expect(Dockerode.Container.prototype.remove).toHaveBeenCalledWith({ force: true });
     expect(Dockerode.prototype.createContainer).toHaveBeenCalledWith(
       expect.objectContaining({
-        Entrypoint: ['/kaiden-hook/openshell-admission-hook'],
+        Entrypoint: ['/lib64/ld-linux-x86-64.so.2', '/kaiden-hook/openshell-admission-hook'],
         Labels: expect.objectContaining({ 'ai.openkaiden.openshell-podman-gateway.hook': 'true' }),
       }),
     );
@@ -601,7 +621,7 @@ describe('GatewayContainerManager', () => {
     );
     expect(Dockerode.prototype.createContainer).toHaveBeenCalledWith(
       expect.objectContaining({
-        Entrypoint: ['/kaiden-hook/openshell-admission-hook'],
+        Entrypoint: ['/lib64/ld-linux-x86-64.so.2', '/kaiden-hook/openshell-admission-hook'],
         Labels: expect.objectContaining({ 'ai.openkaiden.openshell-podman-gateway.hook': 'true' }),
       }),
     );

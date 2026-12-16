@@ -71,6 +71,11 @@ export class GatewayContainerManager implements Disposable {
   private static readonly GATEWAY_HOOK_LABEL = 'ai.openkaiden.openshell-podman-gateway.hook';
   private static readonly GATEWAY_BINARY = '/usr/local/bin/openshell-gateway';
   private static readonly HOOK_MOUNT_DIR = '/kaiden-hook';
+  // glibc dynamic loaders shipped in the gateway image, per Podman machine architecture
+  private static readonly DYNAMIC_LOADERS: Partial<Record<NodeJS.Architecture, string>> = {
+    x64: '/lib64/ld-linux-x86-64.so.2',
+    arm64: '/lib/ld-linux-aarch64.so.1',
+  };
   // Readiness: the gateway is polled every second, for about a minute
   private static readonly READY_POLL_INTERVAL_MS = 1_000;
   private static readonly READY_MAX_ATTEMPTS = 60;
@@ -344,7 +349,7 @@ export class GatewayContainerManager implements Disposable {
       Image: GATEWAY_IMAGE,
       // The admission hook is the entrypoint: it serves the hook, registers it in a copy of the gateway config,
       // then launches the gateway command given after '--'
-      Entrypoint: [`${GatewayContainerManager.HOOK_MOUNT_DIR}/${this.admissionHookHelper.getAdmissionHookBinary()}`],
+      Entrypoint: this.getHookEntrypoint(),
       Cmd: [
         'launch',
         '--',
@@ -586,6 +591,17 @@ export class GatewayContainerManager implements Disposable {
       throw new Error(`failed to register gateway '${GATEWAY_NAME}'`, { cause: err });
     }
     console.log(`${LOG_PREFIX} registered gateway '${GATEWAY_NAME}' at http://localhost:${port}`);
+  }
+
+  /**
+   * Runs the admission hook through the image's glibc loader: Windows folders shared into a Hyper-V machine carry
+   * no executable bit, so the runtime refuses to exec the bind-mounted hook directly, while the loader only needs
+   * it to be readable. Falls back to a direct exec on architectures without a known loader.
+   */
+  private getHookEntrypoint(): string[] {
+    const hook = `${GatewayContainerManager.HOOK_MOUNT_DIR}/${this.admissionHookHelper.getAdmissionHookBinary()}`;
+    const loader = GatewayContainerManager.DYNAMIC_LOADERS[process.arch];
+    return loader ? [loader, hook] : [hook];
   }
 
   /**
