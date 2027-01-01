@@ -2,7 +2,7 @@
   "name": "milvus",
   "displayName": "Milvus Knowledges Provider",
   "description": "Provides Milvus vector database for Knowledges",
-  "version": "0.6.0-next",
+  "version": "0.6.0-202701010758-13a87687d",
   "icon": "milvus-icon-color.png",
   "publisher": "kaiden",
   "license": "Apache-2.0",
